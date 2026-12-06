@@ -162,16 +162,21 @@ def stat(slide, x, y, w, h, big, label, color=BLUE):
 
 # =================================================================== slide 1
 s = S[0]
+FILL = {
+    "Team Name": "  Godwin",
+    "Team Leader Name": "  Alekh Sachan",
+    "Problem Statement": "  Track 1: Coding Task Factory for pallets/click",
+}
 for sh in s.shapes:
-    if sh.shape_type == 17 and sh.text_frame.text.startswith("Problem Statement"):
+    label = sh.text_frame.text.split(":")[0].strip() if sh.shape_type == 17 else None
+    if label in FILL:
         p = sh.text_frame.paragraphs[0]
         r = p.add_run()
-        r.text = "  Track 1: Coding Task Factory for pallets/click"
+        r.text = FILL[label]
         src = p.runs[0].font
         r.font.size = src.size
         r.font.name = src.name
         r.font.bold = False
-notes(s, "Team name and team leader name: fill in before submitting.")
 
 # =================================================================== slide 2
 s = S[1]
