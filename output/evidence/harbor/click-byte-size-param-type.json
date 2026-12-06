@@ -1,0 +1,30 @@
+{
+ "task": "click-byte-size-param-type",
+ "lint": {
+  "exit_code": 0,
+  "output": ""
+ },
+ "nop": {
+  "agent": "nop",
+  "reward": 0.0,
+  "expected": 0.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 92,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-byte-size-param-type -a nop -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-byte-size-param-type\\nop --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-byte-size-param-type\\nop\\2026-12-06__11-14-08\\click-byte-size-param-type__qaBFsCE\\result.json",
+  "exception": null
+ },
+ "oracle": {
+  "agent": "oracle",
+  "reward": 1.0,
+  "expected": 1.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 86,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-byte-size-param-type -a oracle -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-byte-size-param-type\\oracle --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-byte-size-param-type\\oracle\\2026-12-06__11-15-45\\click-byte-size-param-type__aecJFXZ\\result.json",
+  "exception": null
+ },
+ "pass": true
+}

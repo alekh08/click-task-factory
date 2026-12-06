@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+work/
+output/harbor_runs/
+output/logs/
+output/*.console.log
+demo/out/parts/
+demo/out/raw.mp4
+demo/out/demo.done
+~$*
+*.log.tmp

@@ -1,0 +1,227 @@
+{
+ "generated": "2026-12-06T11:38:33",
+ "repo": "pallets/click",
+ "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+ "base_ref": "8.5.1",
+ "baseline": {
+  "passed": 2434,
+  "failed": 0,
+  "summary": "2434 passed, 24 skipped, 31000 deselected, 1 xfailed in 20.18s"
+ },
+ "tasks": [
+  {
+   "task": "click-byte-size-param-type",
+   "category": "param-types",
+   "title": "Add a ByteSize parameter type for human-readable sizes",
+   "f2p": 110,
+   "p2p": 2434,
+   "mutation": "13/16",
+   "mutation_score": 0.812,
+   "repairs": 0,
+   "review": "pass",
+   "review_gaps_fixed": 0,
+   "nop": 0.0,
+   "oracle": 1.0,
+   "harbor_pass": true,
+   "lint_clean": true,
+   "patch_lines": 169
+  },
+  {
+   "task": "click-completion-matching-modes",
+   "category": "shell-completion",
+   "title": "Configurable matching for shell completion candidates",
+   "f2p": 49,
+   "p2p": 2434,
+   "mutation": "10/16",
+   "mutation_score": 0.625,
+   "repairs": 0,
+   "review": "pass",
+   "review_gaps_fixed": 0,
+   "nop": 0.0,
+   "oracle": 1.0,
+   "harbor_pass": true,
+   "lint_clean": true,
+   "patch_lines": 108
+  },
+  {
+   "task": "click-option-conflicts-with",
+   "category": "option-semantics",
+   "title": "Declare mutually exclusive options with conflicts_with",
+   "f2p": 34,
+   "p2p": 2434,
+   "mutation": "14/16",
+   "mutation_score": 0.875,
+   "repairs": 2,
+   "review": "pass",
+   "review_gaps_fixed": 0,
+   "nop": 0.0,
+   "oracle": 1.0,
+   "harbor_pass": true,
+   "lint_clean": true,
+   "patch_lines": 89
+  },
+  {
+   "task": "click-option-help-sections",
+   "category": "help-formatting",
+   "title": "Group options under custom help sections",
+   "f2p": 20,
+   "p2p": 2434,
+   "mutation": "13/16",
+   "mutation_score": 0.812,
+   "repairs": 1,
+   "review": "pass",
+   "review_gaps_fixed": 0,
+   "nop": 0.0,
+   "oracle": 1.0,
+   "harbor_pass": true,
+   "lint_clean": true,
+   "patch_lines": 87
+  },
+  {
+   "task": "click-usage-error-exit-code",
+   "category": "errors-exit",
+   "title": "Make the usage-error exit code configurable",
+   "f2p": 82,
+   "p2p": 2434,
+   "mutation": "13/16",
+   "mutation_score": 0.812,
+   "repairs": 0,
+   "review": "pass",
+   "review_gaps_fixed": 0,
+   "nop": 0.0,
+   "oracle": 1.0,
+   "harbor_pass": true,
+   "lint_clean": true,
+   "patch_lines": 182
+  }
+ ],
+ "failed_candidates": [],
+ "ideation": [
+  {
+   "round": 0,
+   "candidates": 12,
+   "selected": [
+    "byte-size-param-type",
+    "option-conflicts-with",
+    "option-help-sections",
+    "usage-error-exit-code",
+    "completion-matching-modes"
+   ],
+   "rejected": [
+    {
+     "id": "delimited-list-type",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "option-occurrence-limits",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "runner-invocation-records",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "strict-default-map",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "command-aliases",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "options-from-dataclass",
+     "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+     "id": "format-table-helper",
+     "reason": "not needed (quota filled) or category already covered"
+    }
+   ]
+  }
+ ],
+ "diversity": {
+  "ids": [
+   "byte-size-param-type",
+   "completion-matching-modes",
+   "option-conflicts-with",
+   "option-help-sections",
+   "usage-error-exit-code"
+  ],
+  "categories": {
+   "byte-size-param-type": "param-types",
+   "completion-matching-modes": "shell-completion",
+   "option-conflicts-with": "option-semantics",
+   "option-help-sections": "help-formatting",
+   "usage-error-exit-code": "errors-exit"
+  },
+  "files": {
+   "byte-size-param-type": [
+    "src/click/types.py",
+    "src/click/__init__.py"
+   ],
+   "completion-matching-modes": [
+    "src/click/core.py",
+    "src/click/types.py",
+    "src/click/shell_completion.py"
+   ],
+   "option-conflicts-with": [
+    "src/click/core.py"
+   ],
+   "option-help-sections": [
+    "src/click/core.py"
+   ],
+   "usage-error-exit-code": [
+    "src/click/exceptions.py",
+    "src/click/core.py"
+   ]
+  },
+  "jaccard": [
+   [
+    1.0,
+    0.109,
+    0.148,
+    0.09,
+    0.12
+   ],
+   [
+    0.109,
+    1.0,
+    0.134,
+    0.14,
+    0.124
+   ],
+   [
+    0.148,
+    0.134,
+    1.0,
+    0.164,
+    0.12
+   ],
+   [
+    0.09,
+    0.14,
+    0.164,
+    1.0,
+    0.079
+   ],
+   [
+    0.12,
+    0.124,
+    0.12,
+    0.079,
+    1.0
+   ]
+  ]
+ },
+ "llm": {
+  "this_run": null,
+  "recorded": {
+   "recorded_calls": 19,
+   "cost_usd": 8.72,
+   "model_seconds": 3475,
+   "models": {
+    "claude-opus-5-5": 19
+   }
+  }
+ }
+}

@@ -1,0 +1,152 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..02fd416 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1370,8 +1370,9 @@ class Command:
+ 
+         parser = self.make_parser(ctx)
+         opts, args, param_order = parser.parse_args(args=args)
++        params = self.get_params(ctx)
+ 
+-        for param in iter_params_for_processing(param_order, self.get_params(ctx)):
++        for param in iter_params_for_processing(param_order, params):
+             _, args = param.handle_parse_result(ctx, opts, args)
+ 
+         # We now have all parameters' values into `ctx.params`, but the data may contain
+@@ -1384,6 +1385,9 @@ class Command:
+             if value is UNSET:
+                 ctx.params[name] = None
+ 
++        if not ctx.resilient_parsing:
++            self._check_option_conflicts(ctx, params)
++
+         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:
+             ctx.fail(
+                 ngettext(
+@@ -1397,6 +1401,64 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _check_option_conflicts(
++        self, ctx: Context, params: cabc.Sequence[Parameter]
++    ) -> None:
++        """Check the :attr:`Option.conflicts_with` declarations of this
++        command against the parameters the user provided.
++
++        .. versionadded:: 8.5.1
++        """
++        if not any(isinstance(p, Option) and p.conflicts_with for p in params):
++            return
++
++        named = [param for param in params if param.name]
++        # Parameters sharing a name (feature switches) share a parameter
++        # source, so the first declared one represents them all.
++        index: dict[str, int] = {}
++
++        for position, param in enumerate(named):
++            index.setdefault(param.name, position)
++
++        pairs: set[tuple[int, int]] = set()
++
++        for param in named:
++            if not isinstance(param, Option):
++                continue
++
++            for target in param.conflicts_with:
++                if target == param.name:
++                    raise ValueError(
++                        f"Option {param.get_error_hint(ctx)} cannot list its own"
++                        f" name {target!r} in 'conflicts_with'."
++                    )
++
++                other = index.get(target)
++
++                if other is None:
++                    raise ValueError(
++                        f"Option {param.get_error_hint(ctx)} lists unknown"
++                        f" parameter {target!r} in 'conflicts_with'."
++                    )
++
++                own = index[param.name]
++                pairs.add((min(own, other), max(own, other)))
++
++        provided = (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT)
++
++        for first, second in sorted(pairs):
++            a, b = named[first], named[second]
++
++            if (
++                ctx.get_parameter_source(a.name) in provided
++                and ctx.get_parameter_source(b.name) in provided
++            ):
++                ctx.fail(
++                    _("{a} cannot be used together with {b}.").format(
++                        a=a.get_error_hint(ctx), b=b.get_error_hint(ctx)
++                    )
++                )
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -2932,8 +2994,14 @@ class Option(Parameter):
+                                context.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
++    :param conflicts_with: Name or names of other parameters of the same
++        command that cannot be used together with this option. These are
++        parameter names, not option flags.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+ 
++    .. versionchanged:: 8.5.1
++        Added the ``conflicts_with`` parameter.
++
+     .. versionchanged:: 8.4.0
+         Non-basic ``flag_value`` types (not ``str``, ``int``, ``float``, or
+         ``bool``) are passed through unchanged instead of being stringified.
+@@ -2999,6 +3067,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        conflicts_with: str | cabc.Sequence[str] | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3054,6 +3123,12 @@ class Option(Parameter):
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
+ 
++        if isinstance(conflicts_with, str):
++            conflicts_with = (conflicts_with,)
++
++        #: Names of the parameters this option cannot be used with.
++        self.conflicts_with: tuple[str, ...] = tuple(conflicts_with or ())
++
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+ 
+@@ -3217,6 +3292,12 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++
++        # Only report conflicts when some are declared, so the info dict of
++        # options that don't use the feature stays unchanged.
++        if self.conflicts_with:
++            info_dict["conflicts_with"] = list(self.conflicts_with)
++
+         return info_dict
+ 
+     def get_default(
+@@ -3730,6 +3811,12 @@ class Argument(Parameter):
+         if "multiple" in attrs:
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
++        if "conflicts_with" in attrs:
++            raise TypeError(
++                "'conflicts_with' is not supported for arguments. Declare the"
++                " conflict on an option instead."
++            )
++
+         super().__init__(param_decls, required=required, help=help, **attrs)
+ 
+     @property

@@ -1,0 +1,336 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e466571 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -23,6 +23,7 @@ from types import TracebackType
+ from . import types
+ from ._utils import FLAG_NEEDS_VALUE
+ from ._utils import UNSET
++from .exceptions import _check_exit_code
+ from .exceptions import Abort
+ from .exceptions import BadParameter
+ from .exceptions import ClickException
+@@ -280,6 +281,13 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param usage_error_exit_code: The exit code for usage errors
++        (:exc:`UsageError` and its subclasses) raised with this context.
++        If not set, the parent context's value is used, and ``2`` if no
++        context sets it. Must be an ``int`` from 0 to 255.
++
++    .. versionchanged:: 8.5.1
++        Added the ``usage_error_exit_code`` parameter.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -336,6 +344,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    usage_error_exit_code: int | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +369,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        usage_error_exit_code: int | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +517,19 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if usage_error_exit_code is not None:
++            usage_error_exit_code = _check_exit_code(
++                usage_error_exit_code, "usage_error_exit_code"
++            )
++        elif parent is not None:
++            usage_error_exit_code = parent.usage_error_exit_code
++
++        #: The exit code used by usage errors raised with this context, or
++        #: ``None`` to use the default of ``2``.
++        #:
++        #: .. versionadded:: 8.5.1
++        self.usage_error_exit_code = usage_error_exit_code
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -813,6 +836,9 @@ class Context:
+         message.
+ 
+         :param message: the error message to fail with.
++
++        .. versionchanged:: 8.5.1
++            The error's exit code follows :attr:`usage_error_exit_code`.
+         """
+         raise UsageError(message, self)
+ 
+@@ -1369,7 +1395,17 @@ class Command:
+             raise NoArgsIsHelpError(ctx)
+ 
+         parser = self.make_parser(ctx)
+-        opts, args, param_order = parser.parse_args(args=args)
++
++        try:
++            opts, args, param_order = parser.parse_args(args=args)
++        except UsageError as e:
++            # The parser raises some errors (like a missing option value)
++            # without a context to keep their output short. Their exit code
++            # still follows this context's setting.
++            if e.ctx is None:
++                e._apply_context_exit_code(ctx)
++
++            raise
+ 
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..600b41b 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -32,22 +32,60 @@ def _format_possibilities(possibilities: list[str]) -> str:
+     ).format(possibility=possibility_str, possibilities=possibility_str)
+ 
+ 
++def _check_exit_code(value: t.Any, name: str) -> int:
++    """Validate an exit code given to Click and return it unchanged.
++
++    :param value: The value to check.
++    :param name: The name of the setting, used in the error message.
++    :raises ValueError: If the value is not an :class:`int` in the range
++        0 to 255, or if it is a :class:`bool`.
++
++    :meta private:
++    """
++    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 255:
++        raise ValueError(
++            f"{name!r} must be an int between 0 and 255, got {value!r}."
++        )
++
++    return value
++
++
+ class ClickException(Exception):
+-    """An exception that Click can handle and show to the user."""
++    """An exception that Click can handle and show to the user.
+ 
+-    #: The exit code for this exception.
+-    exit_code: t.ClassVar[int] = 1
++    :param message: The error message to display.
++    :param exit_code: The exit code to use for this error. It overrides the
++        class's :attr:`exit_code` default and, for :class:`UsageError`,
++        :attr:`Context.usage_error_exit_code`. Must be an ``int`` from 0 to
++        255.
++
++    .. versionchanged:: 8.5.1
++        Added the keyword-only ``exit_code`` parameter.
++    """
++
++    #: The exit code for this exception. An ``exit_code`` passed to the
++    #: constructor is stored on the instance and takes precedence.
++    exit_code: int = 1
+ 
+     show_color: t.Final[bool | None]
+     message: t.Final[str]
++    #: Whether ``exit_code`` was passed explicitly to the constructor.
++    _exit_code_explicit: bool = False
++
++    def __init__(self, message: str, *, exit_code: int | None = None) -> None:
++        if exit_code is not None:
++            exit_code = _check_exit_code(exit_code, "exit_code")
+ 
+-    def __init__(self, message: str) -> None:
+         super().__init__(message)
+         # The context will be removed by the time we print the message, so cache
+         # the color settings here to be used later on (in `show`)
+         self.show_color = resolve_color_default()
+         self.message = message
+ 
++        if exit_code is not None:
++            self._exit_code_explicit = True
++            self.exit_code = exit_code
++
+     def format_message(self) -> str:
+         return self.message
+ 
+@@ -72,18 +110,69 @@ class UsageError(ClickException):
+     :param message: the error message to display.
+     :param ctx: optionally the context that caused this error.  Click will
+                 fill in the context automatically in some situations.
++    :param exit_code: the exit code for this error. If not given, it is
++        the context's :attr:`~Context.usage_error_exit_code` when set,
++        otherwise the class default of ``2``.
++
++    .. versionchanged:: 8.5.1
++        Added the keyword-only ``exit_code`` parameter. The exit code
++        follows :attr:`Context.usage_error_exit_code` of the attached
++        context.
+     """
+ 
+-    exit_code: t.ClassVar[int] = 2
++    exit_code: int = 2
+ 
+-    ctx: Context | None
+     cmd: t.Final[Command | None]
++    _ctx: Context | None = None
++    #: Whether the instance ``exit_code`` was taken from a context setting.
++    _exit_code_from_ctx: bool = False
+ 
+-    def __init__(self, message: str, ctx: Context | None = None) -> None:
+-        super().__init__(message)
++    def __init__(
++        self,
++        message: str,
++        ctx: Context | None = None,
++        *,
++        exit_code: int | None = None,
++    ) -> None:
++        super().__init__(message, exit_code=exit_code)
+         self.ctx = ctx
+         self.cmd = self.ctx.command if self.ctx else None
+ 
++    @property
++    def ctx(self) -> Context | None:
++        """The context that caused this error, if known.
++
++        Assigning a context resolves :attr:`exit_code` from its
++        :attr:`~Context.usage_error_exit_code`, unless an ``exit_code`` was
++        passed explicitly to the constructor.
++        """
++        return self._ctx
++
++    @ctx.setter
++    def ctx(self, value: Context | None) -> None:
++        self._ctx = value
++        self._apply_context_exit_code(value)
++
++    def _apply_context_exit_code(self, ctx: Context | None) -> None:
++        """Resolve :attr:`exit_code` from the given context's
++        ``usage_error_exit_code`` setting. An explicit ``exit_code`` always
++        wins. When the context has no setting, an exit code previously taken
++        from a context is dropped, so the class default applies again.
++
++        :meta private:
++        """
++        if self._exit_code_explicit:
++            return
++
++        code = getattr(ctx, "usage_error_exit_code", None)
++
++        if code is not None:
++            self.exit_code = code
++            self._exit_code_from_ctx = True
++        elif self._exit_code_from_ctx:
++            del self.exit_code
++            self._exit_code_from_ctx = False
++
+     def show(self, file: t.IO[t.Any] | None = None) -> None:
+         if file is None:
+             file = get_text_stderr()
+@@ -138,8 +227,10 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        *,
++        exit_code: int | None = None,
+     ) -> None:
+-        super().__init__(message, ctx)
++        super().__init__(message, ctx, exit_code=exit_code)
+         self.param = param
+         self.param_hint = param_hint
+ 
+@@ -177,8 +268,10 @@ class MissingParameter(BadParameter):
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
+         param_type: str | None = None,
++        *,
++        exit_code: int | None = None,
+     ) -> None:
+-        super().__init__(message or "", ctx, param, param_hint)
++        super().__init__(message or "", ctx, param, param_hint, exit_code=exit_code)
+         self.param_type = param_type
+ 
+     def format_message(self) -> str:
+@@ -244,11 +337,13 @@ class NoSuchOption(UsageError):
+         message: str | None = None,
+         possibilities: cabc.Iterable[str] | None = None,
+         ctx: Context | None = None,
++        *,
++        exit_code: int | None = None,
+     ) -> None:
+         if message is None:
+             message = _("No such option {name!r}.").format(name=option_name)
+ 
+-        super().__init__(message, ctx)
++        super().__init__(message, ctx, exit_code=exit_code)
+         self.option_name = option_name
+ 
+         if possibilities:
+@@ -280,11 +375,13 @@ class NoSuchCommand(UsageError):
+         message: str | None = None,
+         possibilities: cabc.Iterable[str] | None = None,
+         ctx: Context | None = None,
++        *,
++        exit_code: int | None = None,
+     ) -> None:
+         if message is None:
+             message = _("No such command {name!r}.").format(name=command_name)
+ 
+-        super().__init__(message, ctx)
++        super().__init__(message, ctx, exit_code=exit_code)
+         self.command_name = command_name
+ 
+         if possibilities:
+@@ -314,9 +411,14 @@ class BadOptionUsage(UsageError):
+     option_name: t.Final[str]
+ 
+     def __init__(
+-        self, option_name: str, message: str, ctx: Context | None = None
++        self,
++        option_name: str,
++        message: str,
++        ctx: Context | None = None,
++        *,
++        exit_code: int | None = None,
+     ) -> None:
+-        super().__init__(message, ctx)
++        super().__init__(message, ctx, exit_code=exit_code)
+         self.option_name = option_name
+ 
+ 
+@@ -332,8 +434,8 @@ class BadArgumentUsage(UsageError):
+ class NoArgsIsHelpError(UsageError):
+     ctx: Context
+ 
+-    def __init__(self, ctx: Context) -> None:
+-        super().__init__(ctx.get_help(), ctx=ctx)
++    def __init__(self, ctx: Context, *, exit_code: int | None = None) -> None:
++        super().__init__(ctx.get_help(), ctx=ctx, exit_code=exit_code)
+ 
+     def show(self, file: t.IO[t.Any] | None = None) -> None:
+         echo(self.format_message(), file=file, err=True, color=self.ctx.color)
+@@ -345,11 +447,17 @@ class FileError(ClickException):
+     ui_filename: t.Final[str]
+     filename: t.Final[str]
+ 
+-    def __init__(self, filename: str, hint: str | None = None) -> None:
++    def __init__(
++        self,
++        filename: str,
++        hint: str | None = None,
++        *,
++        exit_code: int | None = None,
++    ) -> None:
+         if hint is None:
+             hint = _("unknown error")
+ 
+-        super().__init__(hint)
++        super().__init__(hint, exit_code=exit_code)
+         self.ui_filename = format_filename(filename)
+         self.filename = filename
+ 

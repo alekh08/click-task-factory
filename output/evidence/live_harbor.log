@@ -1,0 +1,20 @@
+11:14:04 INFO  harbor nop: click-completion-matching-modes
+11:14:04 INFO  harbor nop: click-byte-size-param-type
+11:14:04 INFO  harbor nop: click-option-conflicts-with
+11:15:39 INFO  harbor nop: click-byte-size-param-type reward=0.0 expected=0.0 PASS (92s)
+11:15:39 INFO  harbor nop: click-completion-matching-modes reward=0.0 expected=0.0 PASS (92s)
+11:15:39 INFO  harbor nop: click-option-conflicts-with reward=0.0 expected=0.0 PASS (92s)
+11:15:39 INFO  harbor oracle: click-option-conflicts-with
+11:15:39 INFO  harbor oracle: click-byte-size-param-type
+11:15:39 INFO  harbor oracle: click-completion-matching-modes
+11:17:05 INFO  harbor oracle: click-byte-size-param-type reward=1.0 expected=1.0 PASS (86s)
+11:17:05 INFO  harbor oracle: click-option-conflicts-with reward=1.0 expected=1.0 PASS (86s)
+11:17:05 INFO  harbor oracle: click-completion-matching-modes reward=1.0 expected=1.0 PASS (86s)
+11:17:10 INFO  harbor nop: click-option-help-sections
+11:17:10 INFO  harbor nop: click-usage-error-exit-code
+11:18:20 INFO  harbor nop: click-usage-error-exit-code reward=0.0 expected=0.0 PASS (70s)
+11:18:20 INFO  harbor nop: click-option-help-sections reward=0.0 expected=0.0 PASS (70s)
+11:18:20 INFO  harbor oracle: click-usage-error-exit-code
+11:18:20 INFO  harbor oracle: click-option-help-sections
+11:19:37 INFO  harbor oracle: click-option-help-sections reward=1.0 expected=1.0 PASS (77s)
+11:19:37 INFO  harbor oracle: click-usage-error-exit-code reward=1.0 expected=1.0 PASS (77s)

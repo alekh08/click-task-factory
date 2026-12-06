@@ -1,0 +1,391 @@
+{
+  "round": 0,
+  "candidates": [
+    {
+      "id": "byte-size-param-type",
+      "title": "Add a ByteSize parameter type for human-readable sizes",
+      "category": "param-types",
+      "summary": "Adds `click.ByteSize`, a parameter type that turns values like `10MB`, `1.5GiB` or `512` into an integer number of bytes, with optional inclusive bounds. CLIs that take cache sizes, upload limits or buffer sizes currently have to write their own parser and error messages.",
+      "behaviour_rules": [
+        "A string value is stripped of leading and trailing whitespace and must match `<number><optional whitespace><optional unit>`. `<number>` is a non-negative decimal written only with digits and at most one '.', with at least one digit, e.g. `10`, `1.5`, `.5`. Signs, exponents (`1e3`) and underscores are rejected.",
+        "Units are matched case-insensitively. `B` or no unit means bytes. `KB, MB, GB, TB, PB` are powers of 1000. `KIB, MIB, GIB, TIB, PIB` are powers of 1024. The single letters `K, M, G, T, P` use `short_unit_base`, which defaults to 1000; with `short_unit_base=1024` they are binary.",
+        "Arithmetic is exact (decimal, not float). If number times multiplier is not a whole number of bytes, conversion fails with `{value!r} is not a whole number of bytes.`, e.g. `'0.5B'` or `'1.0001KB'`. Otherwise the result is a Python `int`.",
+        "Any other unparsable string fails with `{value!r} is not a valid byte size.`, e.g. `'-1KB'`, `'10XB'`, `''`, `'1e3'`.",
+        "A non-bool `int` value, such as one from `default=`, is returned unchanged after the bounds check. Values of any other non-string type, including `bool` and `float`, fail with the 'not a valid byte size' message.",
+        "`min` and `max` are inclusive bounds in bytes, and each may be None. Violations fail with `{value!r} is smaller than the minimum of {min} bytes.` or `{value!r} is larger than the maximum of {max} bytes.`, where `{value!r}` is the original input value.",
+        "The constructor raises ValueError if `short_unit_base` is not exactly 1000 or 1024, if `min` or `max` is negative, or if `min > max`.",
+        "`name` is `'byte size'` and the help metavar is `SIZE`. `to_info_dict()` adds the keys `min`, `max` and `short_unit_base`.",
+        "Failures are reported through `ParamType.fail`. On the command line they appear as the standard `Invalid value for '--opt': ...` usage error with exit code 2."
+      ],
+      "public_api": [
+        "click.ByteSize(min: int | None = None, max: int | None = None, short_unit_base: int = 1000)",
+        "@click.option('--cache', type=click.ByteSize(max=10**9), default='64MB')"
+      ],
+      "files": [
+        "src/click/types.py",
+        "src/click/__init__.py"
+      ],
+      "new_identifiers": [
+        "ByteSize",
+        "short_unit_base"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "delimited-list-type",
+      "title": "Add a DelimitedList type for separator-joined values",
+      "category": "param-types",
+      "summary": "Adds `click.DelimitedList`, a type that splits one value such as `--ids 1,2,3` on a separator and converts each item with an inner type, returning a tuple. Users frequently ask for comma-separated options as an alternative to repeating `multiple=True` options.",
+      "behaviour_rules": [
+        "`item_type` accepts anything `convert_type` accepts. A `CompositeParamType` such as `click.Tuple` raises ValueError at construction. An empty `separator` also raises ValueError at construction.",
+        "A string value is split on `separator`. When `strip=True` (the default), whitespace around each item is removed. Each item is then converted with the inner type and the result is a `tuple`. The empty string, or a string that is only whitespace when `strip=True`, converts to `()`.",
+        "A list or tuple value, such as one from `default=`, is not split. Each element is converted with the inner type instead.",
+        "An empty item inside a non-empty value fails with `Item {n} of {value!r} is empty.`, where `n` is the 1-based position. For example, `'a,,b'` reports item 2.",
+        "When the inner conversion fails, the message is `Item {n} ({item!r}): {inner message}`, where `{inner message}` is the message of the inner `BadParameter`.",
+        "`min_items` and `max_items` (default 0 and None) fail with `Expected at least {min_items} items, got {count}.` or `Expected at most {max_items} items, got {count}.` A negative `min_items`, or `min_items > max_items`, raises ValueError at construction.",
+        "With `unique=True`, a converted item equal to an earlier one fails with `Duplicate item {item!r} at position {n}.`, where `{item!r}` is the raw (stripped) item text and `n` is the 1-based position of the repeat.",
+        "The metavar is `{INNER},...`. `INNER` is the inner type's `get_metavar()` result if it is not None, otherwise the inner type's `name` uppercased, e.g. `INTEGER,...`. `name` is `'delimited list'`.",
+        "With `multiple=True`, each occurrence is split separately, giving a tuple of tuples. For a non-multiple option, an environment-variable value is read as one whole list, so `ENV=1,2` gives `(1, 2)`.",
+        "`to_info_dict()` adds the keys `item_type` (the inner type's info dict), `separator`, `min_items`, `max_items` and `unique`."
+      ],
+      "public_api": [
+        "click.DelimitedList(item_type: type | click.ParamType = str, separator: str = ',', *, strip: bool = True, min_items: int = 0, max_items: int | None = None, unique: bool = False)",
+        "@click.option('--ids', type=click.DelimitedList(int, unique=True))"
+      ],
+      "files": [
+        "src/click/types.py",
+        "src/click/__init__.py"
+      ],
+      "new_identifiers": [
+        "DelimitedList",
+        "min_items",
+        "max_items"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "option-conflicts-with",
+      "title": "Declare mutually exclusive options with conflicts_with",
+      "category": "option-semantics",
+      "summary": "Adds `conflicts_with` to `Option`, so an option can declare that it must not be used together with other named parameters. Click reports a clear usage error instead of each command implementing the check by hand, which is one of the most common Click feature requests.",
+      "behaviour_rules": [
+        "`conflicts_with` accepts a single parameter name (str) or a sequence of names. Names are parameter `name`s (Python identifiers), not option flags. The value is stored as a tuple on `Option.conflicts_with`, defaulting to `()`.",
+        "A conflict is symmetric: declaring it on either side is enough. Targets may be Options or Arguments.",
+        "A parameter counts as 'provided' only if its ParameterSource is COMMANDLINE or ENVIRONMENT. DEFAULT, DEFAULT_MAP and PROMPT never trigger a conflict.",
+        "The check runs in `Command.parse_args` after all parameters are processed and before the callback is invoked. Eager options such as `--help` and `--version` still exit first, without error.",
+        "On conflict, a `UsageError` is raised with exit code 2 and the message `{A} cannot be used together with {B}.` A and B are the `get_error_hint(ctx)` strings of the two parameters, and A is the one declared earlier on the command, e.g. `'--json' cannot be used together with '--csv'.` If several pairs conflict, only the first pair in declaration order is reported.",
+        "Flags count when given in either form: `--no-color` is 'provided' just like `--color`. A `multiple=True` option given at least once is provided.",
+        "If a name in `conflicts_with` does not match any parameter of the command, or names the option itself, `parse_args` raises ValueError naming the offending option and name. This is a developer error, not a UsageError.",
+        "`Option.to_info_dict()` includes `conflicts_with` as a list, in the order given. Passing `conflicts_with` to `Argument` raises TypeError.",
+        "Commands that declare no conflicts behave exactly as before."
+      ],
+      "public_api": [
+        "click.Option(param_decls, ..., conflicts_with: str | Sequence[str] | None = None)",
+        "@click.option('--json', 'fmt_json', is_flag=True, conflicts_with=['fmt_csv'])"
+      ],
+      "files": [
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "conflicts_with"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "option-occurrence-limits",
+      "title": "Limit how many times a multiple or count option is given",
+      "category": "option-semantics",
+      "summary": "Adds `min_occurrences` and `max_occurrences` to `Option` for `multiple=True` and `count=True` options. Users can require at least two `--tag` values or cap verbosity at `-vvv` without writing a callback.",
+      "behaviour_rules": [
+        "Both limits default to None. Setting either on an option that is neither `multiple=True` nor `count=True` raises TypeError at construction.",
+        "A negative value, or `min_occurrences > max_occurrences`, raises ValueError at construction.",
+        "For `multiple=True`, the occurrence count is the length of the final resolved tuple, so with `nargs=2` each pair counts once. For `count=True`, it is the final integer value.",
+        "The limits are checked on the final value whatever its source (command line, environment, default_map or default), after type conversion and before the option's `callback` runs.",
+        "Violations raise `BadParameter` (exit 2, `Invalid value for '--tag': ...`) with the message `expected at least {n} occurrence(s), got {k}.` or `expected at most {n} occurrence(s), got {k}.` The word is pluralized with ngettext according to n: `1 occurrence` and `2 occurrences`.",
+        "When `required=True` and no value is given, the existing MissingParameter error takes precedence over the min check.",
+        "Resilient parsing, as used during shell completion, skips the check.",
+        "`Option.to_info_dict()` includes `min_occurrences` and `max_occurrences`, both None when unset."
+      ],
+      "public_api": [
+        "click.Option(..., min_occurrences: int | None = None, max_occurrences: int | None = None)",
+        "@click.option('-v', '--verbose', count=True, max_occurrences=3)",
+        "@click.option('--tag', multiple=True, min_occurrences=1)"
+      ],
+      "files": [
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "min_occurrences",
+        "max_occurrences"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "option-help-sections",
+      "title": "Group options under custom help sections",
+      "category": "help-formatting",
+      "summary": "Adds `help_section` to `Option`, so related options appear under their own heading in `--help`, e.g. a `Network` section next to the default `Options` section. Long-lived issues ask for option groups in help output without extra libraries.",
+      "behaviour_rules": [
+        "`help_section` defaults to None. A value that is not a str raises TypeError at construction, and an empty string raises ValueError. The value is stored as `Option.help_section`.",
+        "Options with no `help_section` render in the default `Options` section exactly as before. The automatic help option always renders there.",
+        "Each distinct `help_section` value gets its own section whose heading is that exact string, followed by ':' as for other headings. Names are case-sensitive.",
+        "Custom sections render immediately after the default `Options` section, ordered by the first declared visible option of each section. Within a section, options keep declaration order.",
+        "Hidden options are ignored. A section whose options are all hidden is not rendered. If there are no unsectioned visible options and no help option, the `Options` heading is omitted.",
+        "Each section's definition list is laid out independently, as a separate `write_dl` call.",
+        "For a `Group`, all option sections render before the `Commands` section. The `Positional arguments` section is unaffected.",
+        "`Option.to_info_dict()` includes `help_section`. Passing `help_section` to `Argument` raises TypeError."
+      ],
+      "public_api": [
+        "click.Option(..., help_section: str | None = None)",
+        "@click.option('--host', help_section='Network', help='Server host.')"
+      ],
+      "files": [
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "help_section"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "usage-error-exit-code",
+      "title": "Make the usage-error exit code configurable",
+      "category": "errors-exit",
+      "summary": "Adds a `usage_error_exit_code` context setting and a per-exception `exit_code` keyword on `ClickException`. Tools that must follow a project's own exit-code conventions can change the hard-coded `2` for usage errors or set codes on individual errors.",
+      "behaviour_rules": [
+        "`Context` accepts `usage_error_exit_code: int | None = None`, also through `context_settings`. When it is None, a child context inherits the parent's value.",
+        "When a `UsageError` or any subclass (BadParameter, MissingParameter, NoSuchOption, NoSuchCommand, BadOptionUsage, BadArgumentUsage, NoArgsIsHelpError) has a `ctx`, its `exit_code` resolves to `ctx.usage_error_exit_code` if that is not None, otherwise 2. A UsageError without a ctx uses 2.",
+        "`ClickException.__init__` and every subclass constructor accept a keyword-only `exit_code: int | None = None`. An explicit instance value overrides both the class default and the context setting.",
+        "Validation applies to both `usage_error_exit_code` and `exit_code`: a value that is not an `int` in the range 0..255, or that is a `bool`, raises ValueError at Context or exception construction.",
+        "In standalone mode, the process exits with the resolved `exit_code`, which shows as `Result.exit_code` under CliRunner. In non-standalone mode, the exception propagates and its `exit_code` attribute reports the resolved value.",
+        "Errors raised through `ctx.fail()` inside a callback use that context's setting.",
+        "Non-usage `ClickException`s still default to 1 and ignore `usage_error_exit_code`. `Abort`, `Exit` and `--help` (exit 0) are unaffected.",
+        "Without the new setting and keyword, all existing exit codes are unchanged."
+      ],
+      "public_api": [
+        "click.Context(..., usage_error_exit_code: int | None = None)",
+        "@click.command(context_settings={'usage_error_exit_code': 64})",
+        "click.ClickException(message, *, exit_code: int | None = None)",
+        "click.UsageError(message, ctx=None, *, exit_code: int | None = None)"
+      ],
+      "files": [
+        "src/click/exceptions.py",
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "usage_error_exit_code"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "completion-matching-modes",
+      "title": "Configurable matching for shell completion candidates",
+      "category": "shell-completion",
+      "summary": "Adds a `completion_matching` context setting that controls how built-in completion filters candidates: by prefix (current behaviour), by substring, or by subsequence. Users with many subcommands or choices can type `cfg` to find `config` or `show-config`.",
+      "behaviour_rules": [
+        "`Context` accepts `completion_matching: str | None = None`, also through `context_settings`. None means inherit from the parent, and the root default is `'prefix'`. Allowed values are `'prefix'`, `'substring'` and `'subsequence'`.",
+        "Any other value raises ValueError when the Context is created, with the message `completion_matching must be one of 'prefix', 'substring', 'subsequence', got {value!r}.`",
+        "`'prefix'` keeps the current behaviour. `'substring'` matches when the incomplete text appears anywhere in the candidate. `'subsequence'` matches when the characters of the incomplete text appear in the candidate in order, not necessarily contiguously.",
+        "The setting applies to subcommand names in `Group.shell_complete`, to option names in `Command.shell_complete`, and to `Choice.shell_complete`. Option strings are compared including their dashes, so `-col` matches `--color` under 'substring'.",
+        "`Choice` keeps its `case_sensitive` behaviour in every mode. Command and option names are always compared case-sensitively.",
+        "Matching candidates are returned in the same relative order as under 'prefix' mode. Candidates are never reordered by match quality.",
+        "An empty incomplete string matches all candidates in every mode. Hidden commands and options are still excluded, and options already given on the command line are still excluded as before.",
+        "User-supplied `shell_complete` callbacks, and the completions of `File`, `Path` and other built-in types, are not filtered by this setting."
+      ],
+      "public_api": [
+        "click.Context(..., completion_matching: str | None = None)",
+        "@click.group(context_settings={'completion_matching': 'substring'})"
+      ],
+      "files": [
+        "src/click/core.py",
+        "src/click/types.py",
+        "src/click/shell_completion.py"
+      ],
+      "new_identifiers": [
+        "completion_matching"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "runner-invocation-records",
+      "title": "Record invoked commands and their params in CliRunner results",
+      "category": "testing-utils",
+      "summary": "Adds `Result.invocations`, a list of records for every command Click dispatched during `CliRunner.invoke`. Each record holds the command path, the final parameter values and their sources. Tests can then assert on parsing and default resolution, including for nested and chained groups, without instrumenting callbacks.",
+      "behaviour_rules": [
+        "`click.testing.InvocationRecord` is a frozen dataclass with the fields `command_path: str` (the value of `ctx.command_path`), `params: dict[str, Any]` and `sources: dict[str, ParameterSource | None]`.",
+        "A record is appended every time `Command.invoke(ctx)` runs inside `CliRunner.invoke`, including for groups, and before the command's callback is called. A record is therefore present even if the callback later raises.",
+        "Records appear in invocation order: the outer group first, then its subcommand. In chain mode, the group comes first and then each chained subcommand in order. A command that is invoked twice in a chain gets two records.",
+        "`params` is a shallow copy of `ctx.params` taken at record time. `sources` has exactly the same keys as `params`, each mapped to `ctx.get_parameter_source(name)`.",
+        "If parsing fails or an eager option exits (`--help`, `--version`), no record exists for that command or any later one. Records made before the failure are kept.",
+        "Callbacks run through `ctx.invoke(other_command)` or `ctx.forward(...)` are not recorded, because they do not go through `Command.invoke`.",
+        "Each `Result` has its own list. Outside `CliRunner.invoke`, nothing is recorded and core behaviour is unchanged.",
+        "`Result.__init__` gains an optional keyword `invocations: list[InvocationRecord] | None = None`, stored as `[]` when None. Existing positional arguments are unchanged."
+      ],
+      "public_api": [
+        "click.testing.InvocationRecord(command_path: str, params: dict[str, Any], sources: dict[str, ParameterSource | None])",
+        "Result.invocations: list[InvocationRecord]",
+        "result = CliRunner().invoke(cli, ['sub', '--n', '3']); assert result.invocations[1].params == {'n': 3}"
+      ],
+      "files": [
+        "src/click/testing.py",
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "InvocationRecord",
+        "invocations"
+      ],
+      "difficulty": "hard"
+    },
+    {
+      "id": "strict-default-map",
+      "title": "Reject unknown keys in default_map with strict_default_map",
+      "category": "context-defaults",
+      "summary": "Adds a `strict_default_map` context setting that turns unknown keys in `default_map` into a usage error. Applications that load defaults from config files can then catch typos such as `colour` instead of silently ignoring them.",
+      "behaviour_rules": [
+        "`Context` accepts `strict_default_map: bool | None = None`, also through `context_settings`. None means inherit from the parent, and the root default is False. When False, behaviour is unchanged.",
+        "When True and `ctx.default_map` is not None, every top-level key must match one of two things. It may be the `name` of a parameter returned by `command.get_params(ctx)`, including hidden parameters but excluding the automatic help option's reserved name. For a `Group`, it may also be a subcommand name returned by `list_commands(ctx)`.",
+        "The check runs at the start of `Command.parse_args`, before any parameter is processed. It is therefore reported even when `--help` or a missing required parameter is also present.",
+        "Unknown keys raise `UsageError` (exit 2). With one key the message is `Unknown key in default map: 'colour'.`; with several it is `Unknown keys in default map: 'a', 'b'.` Keys are listed with `repr`, sorted by their repr string.",
+        "Nested maps for subcommands are validated only when that subcommand's context is created, and against that subcommand's own parameters and subcommands. Subcommands that are not invoked are never validated.",
+        "A key that names a subcommand on a plain (non-group) Command is unknown. Non-string keys are always unknown.",
+        "During resilient parsing, as used by shell completion, the check is skipped.",
+        "`ctx.strict_default_map` exposes the resolved boolean."
+      ],
+      "public_api": [
+        "click.Context(..., strict_default_map: bool | None = None)",
+        "cli.main(args, default_map={'colour': 'red'}, strict_default_map=True)",
+        "@click.group(context_settings={'strict_default_map': True})"
+      ],
+      "files": [
+        "src/click/core.py"
+      ],
+      "new_identifiers": [
+        "strict_default_map"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "command-aliases",
+      "title": "Support command aliases in groups",
+      "category": "groups-dispatch",
+      "summary": "Adds an `aliases` parameter to `Command`, so a subcommand can be invoked under extra names, e.g. `ls` for `list`. Aliases are shown in group help next to the command. Click documents alias recipes, but users repeatedly ask for built-in support.",
+      "behaviour_rules": [
+        "`Command(..., aliases=(...))` accepts a sequence of strings stored as a tuple on `Command.aliases`, defaulting to `()`. It works through `@click.command`, `@group.command` and `@click.group`.",
+        "Construction raises ValueError for an alias that is empty or not a str, duplicate aliases, or an alias equal to the command's own `name`.",
+        "`Group.get_command(ctx, name)` first looks for a registered name. Only if there is none does it return the first registered command, in registration order, that lists `name` among its aliases. Aliases are matched against the token after the existing `token_normalize_func` fallback; aliases themselves are not normalized.",
+        "`Group.add_command` raises ValueError in three cases: an alias of the new command equals a registered name in the group, an alias equals an alias of an already registered command, or the new registration name equals an existing alias. Commands passed through `Group(commands=...)` are not conflict-checked.",
+        "When invoked through an alias, `ctx.info_name` is the alias as typed (after normalization), so the usage line reads `Usage: cli ls [OPTIONS]`.",
+        "In the `Commands` help section, a command with aliases is listed as `name (alias1, alias2)`, followed by its short help. Hidden commands remain hidden.",
+        "`list_commands` and shell completion return canonical names only. Aliases are included in the possibilities used for `NoSuchCommand` suggestions.",
+        "`Command.to_info_dict()` includes `aliases` as a list. `CommandCollection` resolves aliases through its source groups."
+      ],
+      "public_api": [
+        "click.Command(name, ..., aliases: Sequence[str] | None = None)",
+        "@cli.command(aliases=['ls', 'l'])",
+        "Command.aliases: tuple[str, ...]"
+      ],
+      "files": [
+        "src/click/core.py",
+        "src/click/decorators.py"
+      ],
+      "new_identifiers": [
+        "aliases"
+      ],
+      "difficulty": "medium"
+    },
+    {
+      "id": "options-from-dataclass",
+      "title": "Generate options from a dataclass with a decorator",
+      "category": "decorators",
+      "summary": "Adds `click.options_from_dataclass`, which reads a dataclass's fields and attaches one option per field. The callback receives a single populated dataclass instance instead of many keyword arguments, which removes repeated option declarations for configuration objects.",
+      "behaviour_rules": [
+        "`cls` must be a dataclass type; anything else, including a dataclass instance, raises TypeError at decoration time. Fields with `init=False` are skipped. Type hints are resolved with `typing.get_type_hints`, so string annotations work.",
+        "Each field produces one option with the flag `--{prefix-}{field-name}`, where underscores become hyphens, and the parameter name `{prefix_}{field_name}`. Generated options appear in help in field order, as one block at the decorator's position.",
+        "Type mapping: `int`, `float` and `str` map directly. `pathlib.Path` becomes `click.Path(path_type=pathlib.Path)`. `Literal['a', 'b']` with only str values becomes `click.Choice(['a', 'b'])`. `X | None` or `Optional[X]` maps as X and is never required. `list[X]` becomes `multiple=True` with the inner mapping, and the instance receives a `list`. Any other annotation raises TypeError naming the field.",
+        "A `bool` field becomes an on/off flag `--x/--no-x` whose default is the field default, or False if the field has no default.",
+        "A field default becomes the option default, and `default_factory` is passed as a callable default. A non-bool field with no default and no factory is `required=True`.",
+        "If `field.metadata` contains `'help'`, its value is used as the option's help text.",
+        "The callback receives the instance as the keyword `name`, which defaults to the class name in snake_case (e.g. `ServerConfig` → `server_config`). The per-field keywords are removed, but `ctx.params` and `ctx.get_parameter_source` still report the per-field values.",
+        "The instance is built with `cls(**values)` just before the callback runs. A ValueError or TypeError raised by the dataclass (e.g. in `__post_init__`) becomes a `UsageError` with the same message and exit code 2."
+      ],
+      "public_api": [
+        "click.options_from_dataclass(cls: type, *, name: str | None = None, prefix: str | None = None) -> Callable[[F], F]",
+        "@click.command()\n@click.options_from_dataclass(ServerConfig, prefix='srv')\ndef run(server_config): ..."
+      ],
+      "files": [
+        "src/click/decorators.py",
+        "src/click/__init__.py"
+      ],
+      "new_identifiers": [
+        "options_from_dataclass"
+      ],
+      "difficulty": "hard"
+    },
+    {
+      "id": "format-table-helper",
+      "title": "Add an ANSI-aware format_table text helper",
+      "category": "termui-pure",
+      "summary": "Adds `click.format_table`, which renders rows, and optional headers, as aligned plain-text columns. Column widths are measured on visible characters, so styled cells line up. Many CLIs print tabular output and currently need a third-party library or ad-hoc padding.",
+      "behaviour_rules": [
+        "Returns a str with one line per header or row, joined by '\\n', with no trailing newline. Trailing spaces are stripped from every line. With no rows and no headers, it returns ''.",
+        "Cells are converted with `str()`, and None becomes ''. A cell containing '\\n' raises ValueError.",
+        "Every row must have as many cells as `headers`, or as the first row when there are no headers. Otherwise ValueError is raised with `Row {n} has {k} cells, expected {m}.`, where n is the 1-based data-row index.",
+        "Column width is the maximum visible width across headers and cells, measured with ANSI escapes stripped. Cells are padded with spaces, and ANSI codes are kept intact. Columns are joined with `col_sep`, default two spaces.",
+        "`align` is a string with one character per column: 'l' (left), 'r' (right) or 'c' (center, with the extra space on the right when padding is odd). The default is all 'l'. A wrong length or any other character raises ValueError.",
+        "When headers are given, the header line is followed by a separator line. Each column of that line is `header_sep` repeated to the column width, and columns are joined with `col_sep`. `header_sep=''` omits the separator line. Headers follow the same alignment.",
+        "`max_col_width`, default None, truncates any cell whose visible width exceeds it. The cell's ANSI codes are removed, and it is cut to `max_col_width - 1` characters followed by '…'. Column widths are capped accordingly. A value below 2 raises ValueError.",
+        "The output is deterministic and does not depend on the terminal, the color settings or the environment."
+      ],
+      "public_api": [
+        "click.format_table(rows: Iterable[Sequence[Any]], headers: Sequence[Any] | None = None, *, align: str | None = None, col_sep: str = '  ', header_sep: str = '-', max_col_width: int | None = None) -> str"
+      ],
+      "files": [
+        "src/click/utils.py",
+        "src/click/__init__.py"
+      ],
+      "new_identifiers": [
+        "format_table",
+        "max_col_width",
+        "header_sep"
+      ],
+      "difficulty": "medium"
+    }
+  ],
+  "selected": [
+    "byte-size-param-type",
+    "option-conflicts-with",
+    "option-help-sections",
+    "usage-error-exit-code",
+    "completion-matching-modes"
+  ],
+  "rejected": [
+    {
+      "id": "delimited-list-type",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "option-occurrence-limits",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "runner-invocation-records",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "strict-default-map",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "command-aliases",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "options-from-dataclass",
+      "reason": "not needed (quota filled) or category already covered"
+    },
+    {
+      "id": "format-table-helper",
+      "reason": "not needed (quota filled) or category already covered"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+schema_version = "1.4"
+source = "https://github.com/pallets/click"
+# The agent's source tree is collected after its run and re-materialised in the
+# separate verifier container (clean checkout + hidden tests).
+artifacts = [{ source = "/app/src", exclude = ["__pycache__", "*.pyc"] }]
+
+[task]
+name = "click-task-factory/byte-size-param-type"
+version = "1.0.0"
+description = "Add a ByteSize parameter type for human-readable sizes: Adds `click.ByteSize`, a parameter type that turns values like `10MB`, `1.5GiB` or `512` into an integer number of bytes, with optional inclusive bounds. CLIs that take cache sizes, upload limits or buffer sizes currently have to write their own parser and error messages."
+authors = [{ name = "click-task-factory" }]
+keywords = ["click", "python", "feature", "param-types"]
+
+[metadata]
+repo = "pallets/click"
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+base_ref = "8.5.1"
+license = "BSD-3-Clause"
+language = "python"
+test_runner = "pytest"
+task_type = "feature"
+category = "param-types"
+difficulty = "medium"
+fail_to_pass_count = 110
+pass_to_pass_count = 2434
+mutation_score = 0.812
+repair_rounds = 0
+generator = "click-task-factory 1.0"
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 1800.0
+user = "agent"
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096

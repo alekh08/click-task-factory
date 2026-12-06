@@ -1,0 +1,46 @@
+# Click Task Factory: pipeline configuration.
+# Everything the pipeline needs to reproduce its outputs is pinned here.
+
+[repo]
+name = "pallets/click"
+url = "https://github.com/pallets/click.git"
+# Release tag 8.5.1. The full 40-char hash is what every task records as base_commit.
+base_ref = "8.5.1"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+# Branch used for the "must not exist upstream" novelty check.
+upstream_branch = "main"
+license = "BSD-3-Clause"
+language = "python"
+
+[environment]
+# python:3.12-slim-bookworm pinned by digest (harbor lint: unpinned-image)
+base_image = "python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+pytest_version = "9.0.2"
+agent_user = "agent"
+cpus = 2
+memory_mb = 4096
+
+[generation]
+# How many tasks to produce and how many candidates to ideate before selecting.
+num_tasks = 5
+num_candidates = 12
+# Repair rounds per task when validation fails.
+max_repair_rounds = 3
+# Minimum number of fail-to-pass feature tests a task must have.
+min_fail_to_pass = 4
+# Minimum mutation score (killed / compilable mutants) to accept a task.
+min_mutation_score = 0.6
+max_mutants_per_task = 16
+
+[llm]
+# backend: "claude-cli" (Claude Code headless, uses your subscription; no API key),
+#          "anthropic" (needs ANTHROPIC_API_KEY), or
+#          "replay" (no model calls: replays the recorded responses in cache/llm).
+backend = "claude-cli"
+model = "opus"
+anthropic_model = "claude-opus-5-5"
+timeout_sec = 900
+
+[harbor]
+# Harbor CLI used for the validation matrix (nop -> 0.0, oracle -> 1.0).
+command = "harbor"

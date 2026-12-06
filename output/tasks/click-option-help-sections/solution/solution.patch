@@ -1,0 +1,159 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..fc82b87 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1294,16 +1294,45 @@ class Command:
+                 formatter.write_text(text)
+ 
+     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+-        """Writes all the options into the formatter if they exist."""
+-        opts = []
++        """Writes all the options into the formatter if they exist.
++
++        Options without a :attr:`Option.help_section` (including the automatic
++        help option) are written to the default ``Options`` section. Each
++        distinct help section is then written as its own section, ordered by
++        the first visible option declared in it. Every section is laid out
++        independently. Hidden options are ignored and empty sections are not
++        written.
++
++        .. versionchanged:: 8.5.1
++            Options can be grouped under custom headings with
++            ``help_section``.
++        """
++        default_rows: list[tuple[str, str]] = []
++        sections: dict[str, list[tuple[str, str]]] = {}
++
+         for param in self.get_params(ctx):
++            if isinstance(param, Argument):
++                continue
++
+             rv = param.get_help_record(ctx)
+-            if rv is not None and not isinstance(param, Argument):
+-                opts.append(rv)
+ 
+-        if opts:
++            if rv is None:
++                continue
++
++            section = getattr(param, "help_section", None)
++
++            if section is None:
++                default_rows.append(rv)
++            else:
++                sections.setdefault(section, []).append(rv)
++
++        if default_rows:
+             with formatter.section(_("Options")):
+-                formatter.write_dl(opts)
++                formatter.write_dl(default_rows)
++
++        for heading, rows in sections.items():
++            with formatter.section(heading):
++                formatter.write_dl(rows)
+ 
+     def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes all arguments into the formatter, if at least one is documented.
+@@ -2932,8 +2961,14 @@ class Option(Parameter):
+                                context.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
++    :param help_section: Name of the help section this option is listed
++        under in ``--help``. ``None`` lists it in the default ``Options``
++        section. Must be a non-empty string if given.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+ 
++    .. versionchanged:: 8.5.1
++        Added the ``help_section`` parameter.
++
+     .. versionchanged:: 8.4.0
+         Non-basic ``flag_value`` types (not ``str``, ``int``, ``float``, or
+         ``bool``) are passed through unchanged instead of being stringified.
+@@ -2979,6 +3014,7 @@ class Option(Parameter):
+     show_default: bool | str | None
+     show_choices: bool
+     show_envvar: bool
++    help_section: str | None
+ 
+     def __init__(
+         self,
+@@ -2999,8 +3035,11 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        help_section: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
++        self._check_help_section(help_section)
++
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3053,10 +3092,34 @@ class Option(Parameter):
+         self.show_default = show_default
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
++        #: Heading of the help section this option is listed under, or
++        #: ``None`` for the default ``Options`` section.
++        #:
++        #: .. versionadded:: 8.5.1
++        self.help_section = help_section
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+ 
++    @staticmethod
++    def _check_help_section(help_section: t.Any) -> None:
++        """Validate the ``help_section`` argument.
++
++        Raises :exc:`TypeError` if it is neither a string nor ``None``, and
++        :exc:`ValueError` if it is an empty string.
++        """
++        if help_section is None:
++            return
++
++        if not isinstance(help_section, str):
++            raise TypeError(
++                "'help_section' must be a str or None, not"
++                f" {type(help_section).__name__}."
++            )
++
++        if not help_section:
++            raise ValueError("'help_section' must not be an empty string.")
++
+     @property
+     def is_bool_flag(self) -> bool:
+         """``True`` when this option is a flag with a boolean type.
+@@ -3199,6 +3262,9 @@ class Option(Parameter):
+ 
+     def to_info_dict(self) -> dict[str, t.Any]:
+         """
++        .. versionchanged:: 8.5.1
++            Includes ``help_section`` when it is set.
++
+         .. versionchanged:: 8.5.0
+             ``default`` and ``flag_value`` reflect the auto-derived values (``False``
+             for unset boolean-flag defaults, ``True`` for unset boolean-flag activation
+@@ -3217,6 +3283,10 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++
++        if self.help_section is not None:
++            info_dict["help_section"] = self.help_section
++
+         return info_dict
+ 
+     def get_default(
+@@ -3730,6 +3800,11 @@ class Argument(Parameter):
+         if "multiple" in attrs:
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
++        if "help_section" in attrs:
++            raise TypeError(
++                "__init__() got an unexpected keyword argument 'help_section'."
++            )
++
+         super().__init__(param_decls, required=required, help=help, **attrs)
+ 
+     @property

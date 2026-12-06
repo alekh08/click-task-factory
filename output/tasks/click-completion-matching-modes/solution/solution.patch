@@ -1,0 +1,219 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..d41f3ae 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -59,20 +59,35 @@ V = t.TypeVar("V")
+ # expected to claim it.
+ _HELP_OPTION_STORAGE_NAME = "_click_default_help"
+ 
++#: The strategies accepted by :attr:`Context.completion_matching` to filter
++#: built-in shell completion candidates against the incomplete value.
++_COMPLETION_MATCHING_MODES: tuple[str, ...] = ("prefix", "substring", "subsequence")
++
++
++def _invalid_completion_matching(value: object) -> ValueError:
++    """Build the error raised for an unknown completion matching mode."""
++    modes = ", ".join(repr(mode) for mode in _COMPLETION_MATCHING_MODES)
++    return ValueError(f"completion_matching must be one of {modes}, got {value!r}.")
++
+ 
+ def _complete_visible_commands(
+     ctx: Context, incomplete: str
+ ) -> cabc.Iterator[tuple[str, Command]]:
+-    """List all the subcommands of a group that start with the
+-    incomplete value and aren't hidden.
++    """List all the subcommands of a group that match the incomplete
++    value and aren't hidden. Matching follows
++    :attr:`Context.completion_matching` and keeps the order of
++    :meth:`Group.list_commands`.
+ 
+     :param ctx: Invocation context for the group.
+     :param incomplete: Value being completed. May be empty.
+     """
++    from .shell_completion import _match_completion
++
+     multi = t.cast(Group, ctx.command)
++    mode = ctx.completion_matching
+ 
+     for name in multi.list_commands(ctx):
+-        if name.startswith(incomplete):
++        if _match_completion(name, incomplete, mode):
+             command = multi.get_command(ctx, name)
+ 
+             if command is not None and not command.hidden:
+@@ -280,6 +295,14 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param completion_matching: How built-in shell completion filters
++        subcommand names, option names, and :class:`~click.Choice` values
++        against the incomplete value. One of ``"prefix"``,
++        ``"substring"``, or ``"subsequence"``. If not set, it is inherited
++        from the parent context, and defaults to ``"prefix"``.
++
++    .. versionchanged:: 8.6.0
++        Added the ``completion_matching`` parameter.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -336,6 +359,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    completion_matching: str
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +384,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        completion_matching: str | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +532,21 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if completion_matching is None:
++            if parent is not None:
++                completion_matching = parent.completion_matching
++            else:
++                completion_matching = "prefix"
++        elif completion_matching not in _COMPLETION_MATCHING_MODES:
++            raise _invalid_completion_matching(completion_matching)
++
++        #: How built-in shell completion filters candidates against the
++        #: incomplete value: ``"prefix"``, ``"substring"``, or
++        #: ``"subsequence"``.
++        #:
++        #: .. versionadded:: 8.6.0
++        self.completion_matching = completion_matching
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -1423,11 +1463,17 @@ class Command:
+         :param ctx: Invocation context for this command.
+         :param incomplete: Value being completed. May be empty.
+ 
++        .. versionchanged:: 8.6.0
++            Option and command names are filtered according to
++            :attr:`Context.completion_matching`.
++
+         .. versionadded:: 8.0
+         """
++        from click.shell_completion import _match_completion
+         from click.shell_completion import CompletionItem
+ 
+         results: list[CompletionItem] = []
++        mode = ctx.completion_matching
+ 
+         if incomplete and not incomplete[0].isalnum():
+             for param in self.get_params(ctx):
+@@ -1445,7 +1491,7 @@ class Command:
+                 results.extend(
+                     CompletionItem(name, help=param.help)
+                     for name in [*param.opts, *param.secondary_opts]
+-                    if name.startswith(incomplete)
++                    if _match_completion(name, incomplete, mode)
+                 )
+ 
+         while ctx.parent is not None:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..4fabb48 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -12,6 +12,7 @@ from .core import Context
+ from .core import Group
+ from .core import Option
+ from .core import Parameter
++from .core import _invalid_completion_matching
+ from .core import ParameterSource
+ from .utils import echo
+ 
+@@ -631,6 +632,37 @@ def split_arg_string(string: str) -> list[str]:
+     return out
+ 
+ 
++def _match_completion(value: str, incomplete: str, mode: str) -> bool:
++    """Check whether a completion candidate matches the incomplete value
++    according to a :attr:`Context.completion_matching` strategy.
++
++    The comparison is case-sensitive. Callers that need case-insensitive
++    matching normalize both strings first.
++
++    :param value: The completion candidate.
++    :param incomplete: Value being completed. May be empty, in which case
++        every candidate matches.
++    :param mode: One of ``"prefix"``, ``"substring"``, or
++        ``"subsequence"``.
++    :raises ValueError: If ``mode`` is not a known strategy.
++
++    .. versionadded:: 8.6.0
++    """
++    if mode == "prefix":
++        return value.startswith(incomplete)
++
++    if mode == "substring":
++        return incomplete in value
++
++    if mode == "subsequence":
++        # Each ``in`` check advances the iterator past the matched character,
++        # so characters must appear in order and each one is used only once.
++        remaining = iter(value)
++        return all(char in remaining for char in incomplete)
++
++    raise _invalid_completion_matching(mode)
++
++
+ def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+     """Determine if the given parameter is an argument that can still
+     accept values.
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..c492c4f 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -495,22 +495,38 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:
+-        """Complete choices that start with the incomplete value.
++        """Complete choices that match the incomplete value.
++
++        Choices are filtered with the strategy set by
++        :attr:`Context.completion_matching` (by prefix unless configured
++        otherwise), honoring :attr:`case_sensitive`. Matching choices keep
++        their declaration order.
+ 
+         :param ctx: Invocation context for this command.
+         :param param: The parameter that is requesting completion.
+         :param incomplete: Value being completed. May be empty.
+ 
++        .. versionchanged:: 8.6.0
++            Matching follows :attr:`Context.completion_matching`.
++
+         .. versionadded:: 8.0
+         """
++        from click.shell_completion import _match_completion
+         from click.shell_completion import CompletionItem
+ 
++        mode = ctx.completion_matching
+         str_choices = [self.normalize_choice(choice, ctx) for choice in self.choices]
+         if self.case_sensitive:
+-            matched = (c for c in str_choices if c.startswith(incomplete))
++            matched = (
++                c for c in str_choices if _match_completion(c, incomplete, mode)
++            )
+         else:
+             incomplete = incomplete.lower()
+-            matched = (c for c in str_choices if c.lower().startswith(incomplete))
++            matched = (
++                c
++                for c in str_choices
++                if _match_completion(c.lower(), incomplete, mode)
++            )
+ 
+         return [CompletionItem(c) for c in matched]
+ 

@@ -1,0 +1,30 @@
+{
+ "task": "click-usage-error-exit-code",
+ "lint": {
+  "exit_code": 0,
+  "output": ""
+ },
+ "nop": {
+  "agent": "nop",
+  "reward": 0.0,
+  "expected": 0.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 70,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-usage-error-exit-code -a nop -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-usage-error-exit-code\\nop --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-usage-error-exit-code\\nop\\2026-12-06__11-17-13\\click-usage-error-exit-code__NNpnZ8f\\result.json",
+  "exception": null
+ },
+ "oracle": {
+  "agent": "oracle",
+  "reward": 1.0,
+  "expected": 1.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 77,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-usage-error-exit-code -a oracle -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-usage-error-exit-code\\oracle --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-usage-error-exit-code\\oracle\\2026-12-06__11-18-24\\click-usage-error-exit-code__KBpySDF\\result.json",
+  "exception": null
+ },
+ "pass": true
+}

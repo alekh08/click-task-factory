@@ -1,0 +1,4 @@
+# Pipeline runtime (Python >= 3.11)
+harbor==0.25.0
+# Optional: only for the "anthropic" LLM backend
+anthropic>=0.70

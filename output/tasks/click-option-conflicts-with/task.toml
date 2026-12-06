@@ -1,0 +1,42 @@
+schema_version = "1.4"
+source = "https://github.com/pallets/click"
+# The agent's source tree is collected after its run and re-materialised in the
+# separate verifier container (clean checkout + hidden tests).
+artifacts = [{ source = "/app/src", exclude = ["__pycache__", "*.pyc"] }]
+
+[task]
+name = "click-task-factory/option-conflicts-with"
+version = "1.0.0"
+description = "Declare mutually exclusive options with conflicts_with: Adds `conflicts_with` to `Option`, so an option can declare that it must not be used together with other named parameters. Click reports a clear usage error instead of each command implementing the check by hand, which is one of the most common Click feature requests."
+authors = [{ name = "click-task-factory" }]
+keywords = ["click", "python", "feature", "option-semantics"]
+
+[metadata]
+repo = "pallets/click"
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+base_ref = "8.5.1"
+license = "BSD-3-Clause"
+language = "python"
+test_runner = "pytest"
+task_type = "feature"
+category = "option-semantics"
+difficulty = "medium"
+fail_to_pass_count = 34
+pass_to_pass_count = 2434
+mutation_score = 0.875
+repair_rounds = 2
+generator = "click-task-factory 1.0"
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 1800.0
+user = "agent"
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096

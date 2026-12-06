@@ -1,0 +1,9 @@
+# Task packages run in Linux containers and are compared byte-for-byte: always LF.
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+# Patches must stay byte-exact for `git apply` inside the task image.
+*.patch -text
+*.png binary
+*.mp4 binary
+*.pdf binary

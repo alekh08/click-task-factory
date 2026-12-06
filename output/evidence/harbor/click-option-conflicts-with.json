@@ -1,0 +1,30 @@
+{
+ "task": "click-option-conflicts-with",
+ "lint": {
+  "exit_code": 0,
+  "output": ""
+ },
+ "nop": {
+  "agent": "nop",
+  "reward": 0.0,
+  "expected": 0.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 92,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-option-conflicts-with -a nop -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-option-conflicts-with\\nop --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-option-conflicts-with\\nop\\2026-12-06__11-14-08\\click-option-conflicts-with__AJN54DG\\result.json",
+  "exception": null
+ },
+ "oracle": {
+  "agent": "oracle",
+  "reward": 1.0,
+  "expected": 1.0,
+  "pass": true,
+  "exit_code": 0,
+  "seconds": 86,
+  "command": "run -p C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\tasks\\click-option-conflicts-with -a oracle -k 1 -o C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-option-conflicts-with\\oracle --no-delete -y",
+  "result_path": "C:\\Users\\alekh\\Downloads\\innodata\\click-task-factory\\output\\harbor_runs\\click-option-conflicts-with\\oracle\\2026-12-06__11-15-45\\click-option-conflicts-with__MYotRNL\\result.json",
+  "exception": null
+ },
+ "pass": true
+}

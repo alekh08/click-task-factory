@@ -1,0 +1,22 @@
+[
+  "tests/test_feature_option_help_sections.py::test_all_hidden_section_not_rendered",
+  "tests/test_feature_option_help_sections.py::test_argument_rejects_help_section",
+  "tests/test_feature_option_help_sections.py::test_custom_sections_render_after_default_section",
+  "tests/test_feature_option_help_sections.py::test_default_is_none_and_value_is_stored",
+  "tests/test_feature_option_help_sections.py::test_each_section_laid_out_independently",
+  "tests/test_feature_option_help_sections.py::test_empty_string_raises_value_error",
+  "tests/test_feature_option_help_sections.py::test_group_sections_before_commands",
+  "tests/test_feature_option_help_sections.py::test_heading_is_exact_and_case_sensitive",
+  "tests/test_feature_option_help_sections.py::test_help_option_always_in_default_section",
+  "tests/test_feature_option_help_sections.py::test_hidden_options_do_not_affect_order",
+  "tests/test_feature_option_help_sections.py::test_info_dict_includes_help_section_only_when_set",
+  "tests/test_feature_option_help_sections.py::test_non_string_raises_type_error[123-int]",
+  "tests/test_feature_option_help_sections.py::test_non_string_raises_type_error[Net-bytes]",
+  "tests/test_feature_option_help_sections.py::test_non_string_raises_type_error[True-bool]",
+  "tests/test_feature_option_help_sections.py::test_non_string_raises_type_error[value3-list]",
+  "tests/test_feature_option_help_sections.py::test_options_heading_omitted[False]",
+  "tests/test_feature_option_help_sections.py::test_options_heading_omitted[True]",
+  "tests/test_feature_option_help_sections.py::test_positional_arguments_section_unaffected",
+  "tests/test_feature_option_help_sections.py::test_section_order_and_declaration_order",
+  "tests/test_feature_option_help_sections.py::test_unsectioned_output_unchanged_and_layout_independent"
+]

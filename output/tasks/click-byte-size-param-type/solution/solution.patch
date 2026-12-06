@@ -1,0 +1,198 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..2399bb3 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -54,6 +54,7 @@ from .termui import secho as secho
+ from .termui import style as style
+ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
++from .types import ByteSize as ByteSize
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
+ from .types import File as File
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..db817d3 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -4,6 +4,7 @@ import abc
+ import collections.abc as cabc
+ import enum
+ import os
++import re
+ import stat
+ import sys
+ import typing as t
+@@ -907,6 +908,173 @@ class UUIDParameterType(ParamType[uuid.UUID]):
+         return "UUID"
+ 
+ 
++class ByteSizeInfoDict(ParamTypeInfoDict):
++    min: int | None
++    max: int | None
++    short_unit_base: int
++
++
++#: Matches ``<number><optional whitespace><optional unit>`` for
++#: :class:`ByteSize`. ``re.ASCII`` restricts ``\d`` and ``\s`` to their
++#: ASCII meaning so that other Unicode digits or spaces are rejected.
++_BYTE_SIZE_RE = re.compile(
++    r"(?P<whole>\d*)(?:\.(?P<frac>\d*))?\s*(?P<unit>[A-Za-z]*)", re.ASCII
++)
++
++
++class ByteSize(ParamType[int]):
++    """Convert a human-readable size such as ``10MB``, ``1.5GiB`` or
++    ``512`` into an integer number of bytes.
++
++    Units are case-insensitive. ``B`` or no unit means bytes. ``KB``,
++    ``MB``, ``GB``, ``TB`` and ``PB`` are powers of 1000. ``KiB``,
++    ``MiB``, ``GiB``, ``TiB`` and ``PiB`` are powers of 1024. The single
++    letters ``K``, ``M``, ``G``, ``T`` and ``P`` are powers of
++    ``short_unit_base``.
++
++    Arithmetic is exact. A value that does not amount to a whole number
++    of bytes, such as ``0.5B``, is rejected. An ``int`` value, for
++    example from ``default=``, is accepted as a number of bytes.
++
++    :param min: Inclusive minimum number of bytes, or ``None``.
++    :param max: Inclusive maximum number of bytes, or ``None``.
++    :param short_unit_base: Base for the single letter units, either
++        ``1000`` (default) or ``1024``.
++
++    .. versionadded:: 8.6
++    """
++
++    name = "byte size"
++
++    min: int | None
++    max: int | None
++    short_unit_base: int
++
++    def __init__(
++        self,
++        min: int | None = None,
++        max: int | None = None,
++        short_unit_base: int = 1000,
++    ) -> None:
++        if type(short_unit_base) is not int or short_unit_base not in (1000, 1024):
++            raise ValueError("'short_unit_base' must be 1000 or 1024.")
++
++        if min is not None and min < 0:
++            raise ValueError("'min' must not be negative.")
++
++        if max is not None and max < 0:
++            raise ValueError("'max' must not be negative.")
++
++        if min is not None and max is not None and min > max:
++            raise ValueError("'min' must not be greater than 'max'.")
++
++        self.min = min
++        self.max = max
++        self.short_unit_base = short_unit_base
++
++        units: dict[str, int] = {"": 1, "B": 1}
++
++        for exponent, prefix in enumerate("KMGTP", start=1):
++            units[prefix] = short_unit_base**exponent
++            units[f"{prefix}B"] = 1000**exponent
++            units[f"{prefix}IB"] = 1024**exponent
++
++        self._units = units
++
++    def to_info_dict(self) -> ByteSizeInfoDict:
++        return {
++            "min": self.min,
++            "max": self.max,
++            "short_unit_base": self.short_unit_base,
++            **super().to_info_dict(),
++        }
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str:
++        return "SIZE"
++
++    def _fail_invalid(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> t.NoReturn:
++        self.fail(
++            _("{value!r} is not a valid byte size.").format(value=value), param, ctx
++        )
++
++    def _parse(self, value: str, param: Parameter | None, ctx: Context | None) -> int:
++        """Parse a size string into an exact number of bytes."""
++        match = _BYTE_SIZE_RE.fullmatch(value.strip())
++
++        if match is None:
++            self._fail_invalid(value, param, ctx)
++
++        whole = match["whole"]
++        frac = match["frac"] or ""
++
++        if not whole and not frac:
++            self._fail_invalid(value, param, ctx)
++
++        multiplier = self._units.get(match["unit"].upper())
++
++        if multiplier is None:
++            self._fail_invalid(value, param, ctx)
++
++        try:
++            numerator = int(whole + frac)
++        except ValueError:
++            # The digit string exceeds the interpreter's int conversion limit.
++            self._fail_invalid(value, param, ctx)
++
++        denominator = 10 ** len(frac)
++        total = numerator * multiplier
++
++        if total % denominator:
++            self.fail(
++                _("{value!r} is not a whole number of bytes.").format(value=value),
++                param,
++                ctx,
++            )
++
++        return total // denominator
++
++    def convert(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> int:
++        if isinstance(value, bool):
++            self._fail_invalid(value, param, ctx)
++
++        if isinstance(value, int):
++            rv = value
++        elif isinstance(value, str):
++            rv = self._parse(value, param, ctx)
++        else:
++            self._fail_invalid(value, param, ctx)
++
++        if self.min is not None and rv < self.min:
++            self.fail(
++                _("{value!r} is smaller than the minimum of {min} bytes.").format(
++                    value=value, min=self.min
++                ),
++                param,
++                ctx,
++            )
++
++        if self.max is not None and rv > self.max:
++            self.fail(
++                _("{value!r} is larger than the maximum of {max} bytes.").format(
++                    value=value, max=self.max
++                ),
++                param,
++                ctx,
++            )
++
++        return rv
++
++    def __repr__(self) -> str:
++        return (
++            f"<ByteSize min={self.min} max={self.max}"
++            f" short_unit_base={self.short_unit_base}>"
++        )
++
++
+ class FileInfoDict(ParamTypeInfoDict):
+     mode: str
+     encoding: str | None
