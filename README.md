@@ -18,7 +18,7 @@ click @8.5.1 ─▶│ 1. Ideate    │──▶│ 2. Select    │──▶│
               └──────────────┘   └──────────────┘   └─────────────────────────────┘   └───────────┘   └──────────────┘
 ```
 
-**Submission material:** [demo video](demo/out/demo.mp4) · [solution deck (PDF)](docs/Innodata_Submission_Click_Task_Factory.pdf) ·
+**Submission material:** [demo video (Google Drive)](https://drive.google.com/file/d/1lwSGsbSTOul0lnUNpyICAq9PQtm2bDvp/view?usp=sharing) ([local copy](demo/out/demo.mp4)) · [solution deck (PDF)](docs/Innodata_Submission_Click_Task_Factory.pdf) ·
 [validation report](output/evidence/REPORT.md) · [reproducibility check](output/evidence/REPRODUCIBILITY.md)
 
 ## Quick start
