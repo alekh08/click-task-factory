@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Click Task Factory</title>
+<meta name="claude:search" content="A project page for Click Task Factory, an automated pipeline that generates validated Harbor 0.25 feature-development tasks from the pallets/click repository. It shows the validation matrix for five generated tasks, the five pipeline stages, and commands to reproduce the run. Laid out like a newspaper leader page with a red tab, serif headline and ruled panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a project brief for hackathon judges, dense and exact
+   IDEA a weekly leader page reporting on a factory's output
+   PICTURE the validation matrix: each task's nop 0.0 and oracle 1.0 drawn as a gap, with test counts and mutation kills
+   COLOUR white ground, ink #121212, red #e3120b accent, slate #2e6f8e for passing, pale #e3ecf0 panels; night #10191e
+   TYPE Source Serif 4 600 display + Inter text
+   LAYOUT red tab, headline full width, matrix full width beneath, then pipeline / tasks / run panels divided by rules */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#555,#a7b3ba);--red:#e3120b;--slate:light-dark(#2e6f8e,#6fb3d2);--panel:light-dark(#e3ecf0,#1a2830);--rule:light-dark(#121212,#3a4a54);--fine:light-dark(#c9d3d8,#2b3a43)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--slate)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:6px 12px;margin-top:28px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px);margin:18px 0 14px;max-width:22ch}
+h2{font-size:clamp(24px,3vw,30px);margin-bottom:12px}
+.dek{font-size:18px;max-width:68ch;margin:0 0 18px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.links a.pri{background:var(--ink);color:var(--bg)}
+.links a:hover{border-color:var(--red)}
+.links a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:0;border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
+.figs div{padding:14px 16px 14px 0}
+.figs b{display:block;font-family:"Source Serif 4",Georgia,serif;font-size:clamp(28px,4vw,40px);line-height:1.1;white-space:nowrap}
+.figs span{color:var(--mute);font-size:14px}
+.matrix{margin:28px 0 8px}
+.mhead,.mrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center}
+.mhead{font-size:13px;color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:6px}
+.mrow{padding:14px 0;border-bottom:1px solid var(--fine)}
+.mrow .t{font-weight:600;line-height:1.3}
+.mrow .t small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.rw{position:relative;height:28px}
+.rw .ax{position:absolute;left:0;right:0;top:13px;height:2px;background:var(--fine)}
+.rw .gap{position:absolute;left:0;right:0;top:10px;height:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--red) 30%,transparent),color-mix(in srgb,var(--slate) 55%,transparent));transform-origin:left;animation:grow .9s ease-out both}
+.rw .d{position:absolute;top:6px;width:16px;height:16px;border-radius:50%;border:2px solid var(--bg)}
+.rw .n{left:-2px;background:var(--red)}.rw .o{right:-2px;background:var(--slate)}
+.rlab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--panel);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--slate)}
+.num{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:4px}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.rw .gap{animation:none}}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+section{border-top:3px solid var(--rule);margin-top:44px;padding-top:22px}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:8px}
+.st{padding:16px 16px 18px 0;border-right:1px solid var(--fine);margin-right:16px}
+.st:last-child{border-right:0;margin-right:0}
+.st b{display:block;font-family:"Source Serif 4",Georgia,serif;font-size:21px;margin-bottom:4px}
+.st b em{font-style:normal;color:var(--red)}
+.st p{margin:0;font-size:15px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:8px}
+.card{background:var(--panel);padding:18px 20px}
+.card h3{font-family:"Source Serif 4",Georgia,serif;font-size:21px;line-height:1.2;margin:0 0 6px}
+.card .cat{font-size:13px;color:var(--mute);margin-bottom:8px}
+.card p{margin:0 0 10px;font-size:15px}
+.card a{font-size:14px;font-weight:600}
+.run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cmd{position:relative;background:var(--panel);margin:10px 0 18px}
+.cmd pre{margin:0;padding:14px 16px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+.cmd button{position:absolute;top:6px;right:6px;min-height:36px;min-width:64px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
+h4{margin:0;font-size:16px}
+ul.req{margin:6px 0 0;padding-left:20px}
+footer{border-top:1px solid var(--rule);margin:48px 0 0;padding:18px 0 36px;font-size:14px;color:var(--mute)}
+code{overflow-wrap:anywhere;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
+@media(max-width:820px){.pipe{grid-template-columns:minmax(0,1fr)}.st{border-right:0;border-bottom:1px solid var(--fine);margin-right:0}.run{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.mhead{display:none}.mrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:10px}.mrow .t,.mrow .rcol{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<span class="tab">Innodata AI Hackathon · Track 1</span>
+<h1>Click Task Factory: five validated feature tasks, built by a pipeline</h1>
+<p class="dek">An automated factory that reads <code>pallets/click</code> at release 8.5.1, proposes new features, implements and tests them in Docker, and ships each one as a Harbor 0.25 task package. Every shipped task scores 0.0 untouched and 1.0 with the reference solution.</p>
+<div class="links">
+<a class="pri" href="https://github.com/alekh08/click-task-factory">Source code on GitHub</a>
+<a href="https://drive.google.com/file/d/1lwSGsbSTOul0lnUNpyICAq9PQtm2bDvp/view?usp=sharing">Demo video</a>
+<a href="https://github.com/alekh08/click-task-factory/blob/main/docs/Innodata_Submission_Click_Task_Factory.pdf">Solution deck (PDF)</a>
+<a href="https://github.com/alekh08/click-task-factory/blob/main/output/evidence/REPORT.md">Validation report</a>
+<a href="https://github.com/alekh08/click-task-factory/blob/main/TECHNICAL.md">Technical notes</a>
+</div>
+
+<div class="figs" id="figs"></div>
+
+<div class="matrix">
+<div class="mhead"><span>Task</span><span>Harbor reward: nop → oracle</span><span>Feature tests (F2P)</span><span>Mutants killed</span></div>
+<div id="rows"></div>
+<p class="note">Every task also keeps all 2,434 existing click tests passing (P2P) and passes <code>harbor lint</code> clean. Base commit <code>cf19179e8e2fd54c601378cec9e0d21bb12b6fb1</code>.</p>
+</div>
+
+<section>
+<h2>How the factory works</h2>
+<div class="pipe">
+<div class="st"><b><em>1</em> Ideate</b><p>A model reads click's API map and changelog and proposes 12 features across 10 categories.</p></div>
+<div class="st"><b><em>2</em> Select</b><p>Novelty check against the base commit and upstream main; picks five that touch different behaviour.</p></div>
+<div class="st"><b><em>3</em> Build</b><p>Implement, run tests in a pinned Docker image, repair on failure, mutation-test, write the instruction, review.</p></div>
+<div class="st"><b><em>4</em> Package</b><p>Writes Harbor task folders: instruction, solution patch, hidden tests, F2P/P2P lists, Dockerfiles.</p></div>
+<div class="st"><b><em>5</em> Verify</b><p>Runs Harbor nop (expect 0.0) and oracle (expect 1.0) on every task, plus <code>harbor lint</code>.</p></div>
+</div>
+</section>
+
+<section>
+<h2>The five tasks differ in behaviour, not wording</h2>
+<div class="tasks" id="tasks"></div>
+</section>
+
+<section>
+<h2>Reproduce it in three commands</h2>
+<div class="run">
+<div>
+<h4>Replay the full run with no model access</h4>
+<div class="cmd"><pre>git clone https://github.com/alekh08/click-task-factory
+cd click-task-factory
+pip install -r requirements.txt
+python -m factory run --backend replay</pre><button type="button">Copy</button></div>
+<h4>Check the packages with Harbor directly</h4>
+<div class="cmd"><pre>python -m factory harbor</pre><button type="button">Copy</button></div>
+</div>
+<div>
+<h4>What you need</h4>
+<ul class="req">
+<li>Docker running (Harbor builds every task inside containers)</li>
+<li>Git and Python 3.11 or newer</li>
+<li><code>harbor==0.25.0</code>, installed by requirements.txt</li>
+</ul>
+<p>Replay mode re-runs every stage: cloning, Docker validation, repair loops, mutation testing, packaging and the Harbor matrix. It reads model responses from <code>cache/llm/</code> instead of calling a model, and reproduced all five packages byte-for-byte.</p>
+<h4>Generate new tasks with a live model</h4>
+<div class="cmd"><pre>python -m factory run --continue --num-tasks 5</pre><button type="button">Copy</button></div>
+</div>
+</div>
+</section>
+
+<footer>Click Task Factory · built on <a href="https://github.com/pallets/click">pallets/click</a> 8.5.1 (BSD-3-Clause) and Harbor 0.25. Figures are taken from <code>output/evidence/summary.json</code> in the repository.</footer>
+</div>
+<script>
+{
+const R="https://github.com/alekh08/click-task-factory/tree/main/output/tasks/";
+const T=[
+{id:"click-byte-size-param-type",cat:"Parameter types",title:"ByteSize parameter type for human-readable sizes",f2p:110,mk:13,rep:0,d:"Parses values like 10MB, 1.5GiB or 512 into an exact integer of bytes, with decimal and binary units and inclusive bounds."},
+{id:"click-completion-matching-modes",cat:"Shell completion",title:"Configurable matching for completion candidates",f2p:49,mk:10,rep:0,d:"A context setting that switches completion from prefix to substring or subsequence matching, so cfg finds show-config."},
+{id:"click-option-conflicts-with",cat:"Option semantics",title:"Mutually exclusive options with conflicts_with",f2p:34,mk:14,rep:2,d:"Options declare which parameters they cannot be combined with; click raises one consistent usage error before the callback runs."},
+{id:"click-option-help-sections",cat:"Help formatting",title:"Group options under custom help sections",f2p:20,mk:13,rep:1,d:"A help_section on Option renders related options under their own heading in --help, next to the default Options section."},
+{id:"click-usage-error-exit-code",cat:"Errors and exit codes",title:"Configurable usage-error exit code",f2p:82,mk:13,rep:0,d:"Replace the hard-coded exit status 2 per CLI or per raised error, for tools that follow conventions such as EX_USAGE (64)."}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const maxF=Math.max(...T.map(t=>t.f2p));
+const totF=T.reduce((a,t)=>a+t.f2p,0),totK=T.reduce((a,t)=>a+t.mk,0);
+document.getElementById("figs").innerHTML=[
+["5 / 5","tasks pass nop 0.0 and oracle 1.0"],
+[totF,"new feature tests (F2P)"],
+["2,434","existing tests kept green"],
+[Math.round(totK/80*100)+"%","mutants killed ("+totK+" of 80)"]
+].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+document.getElementById("rows").innerHTML=T.map(t=>`<div class="mrow">
+<div class="t">${esc(t.title)}<small>${esc(t.id)}</small></div>
+<div class="rcol"><div class="rw"><div class="ax"></div><div class="gap"></div><div class="d n"></div><div class="d o"></div></div><div class="rlab"><span>nop 0.0</span><span>oracle 1.0</span></div></div>
+<div><div class="bar"><i style="width:${(t.f2p/maxF*100).toFixed(1)}%"></i></div><div class="num">${t.f2p} tests</div></div>
+<div><div class="bar"><i style="width:${(t.mk/16*100).toFixed(1)}%"></i></div><div class="num">${t.mk} of 16</div></div>
+</div>`).join("");
+document.getElementById("tasks").innerHTML=T.map(t=>`<div class="card"><div class="cat">${esc(t.cat)} · ${t.rep?esc(t.rep+" automatic repair"+(t.rep>1?"s":"")):"built first try"}</div><h3>${esc(t.title)}</h3><p>${esc(t.d)}</p><a href="${R+encodeURIComponent(t.id)}">Open task package</a></div>`).join("");
+for(const b of document.querySelectorAll(".cmd button")){
+b.addEventListener("click",async()=>{
+const txt=b.parentElement.querySelector("pre").textContent;
+try{await navigator.clipboard.writeText(txt);b.textContent="Copied"}catch(e){b.textContent="Select text"}
+setTimeout(()=>{b.textContent="Copy"},1600);
+});
+}
+}
+</script>
+</body>
+</html>
